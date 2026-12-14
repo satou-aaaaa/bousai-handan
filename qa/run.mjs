@@ -79,6 +79,12 @@ function expect(P) {
   check("問題：どの種類も4通り以上出る", few.length === 0, few.join(","));
   const total = G.KINDS.reduce((a, k) => a + seen[k.id].size, 0);
   check("問題：ちがう問題が300種類以上（好きなだけ遊べるように。shared-workflows game-dev.md F6）", total >= 300, total);
+  { // 2026-12-14 おもしろさの見直し：「どうする？」系は正解だけが最長（家でゆれたら・海の近く 100%）だと、読まずに長い選び肢で当たる
+    const K = ["quake_home", "tsunami_beach", "quake_out"], st = Object.fromEntries(K.map((k) => [k, [0, 0]]));
+    for (const k of K) for (let i = 0; i < 600; i++) { const P = G.make(`${k}|len${i}`), L = P.opts.map((o) => o.length), a = L[P.opts.indexOf(P.ans)]; st[k][0]++; if (a === Math.max(...L) && L.filter((x) => x === a).length === 1) st[k][1]++; }
+    const over = K.filter((k) => st[k][1] / st[k][0] > 0.4);
+    check("問題：家でゆれたら・海の近く・外や乗り物の「正解だけがいちばん長い」が4割以下（前は100%）", over.length === 0, JSON.stringify(st));
+  }
   check("問題：種類は17（やさしい6・ふつう6・むずかしい5）", G.KINDS.length === 17 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "6,6,5");
   const longWhy = [], longLook = [];
   for (const k of G.KINDS) for (let s = 0; s < 200; s++) { const P = G.make(`${k.id}|len${s}`); if ([...P.why].length > 160) longWhy.push(k.id); if ([...k.look].length > 45) longLook.push(k.id); }
