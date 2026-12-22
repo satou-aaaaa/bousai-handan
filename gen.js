@@ -275,7 +275,7 @@
     order.forEach((p, i) => (p.k = L[i]));
     const lab = (p) => `${p.k} ${p.name}`, okp = order.find((p) => p.ok);
     const ans = lab(okp);
-    const why = `避難場所は災害の種類ごとに決まっています。${okp.k}は「${hz}」の印があり、${sand ? "土砂災害警戒区域の外です" : "浸水の想定がありません"}。` + order.filter((p) => !p.ok).map((p) => `${p.k}は${p.why}。`).join("");
+    const why = `避難場所は災害の種類ごとに決まっています。${okp.k}は「${hz}」の印があり、${sand ? "土砂災害警戒区域（がけくずれなどのおそれがある所）の外です" : "浸水の想定がありません"}。` + order.filter((p) => !p.ok).map((p) => `${p.k}は${p.why}。`).join("");
     const scene = sand ? "大雨で「レベル4 土砂災害危険警報」。家はがけの近く。" : "大雨で「レベル4 氾濫危険警報」。家から立ち退き避難する。";
     return { scene, map: { type: "flood", g, home, slope, places: order.map((p) => ({ k: p.k, c: p.c, marks: p.marks, name: p.name })) }, ask: "どこへ逃げる？", ans,
       opts: opts(R, ans, [...order.filter((p) => !p.ok).map(lab), "家の近くの川の土手"]), why, src: "KH" };
