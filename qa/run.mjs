@@ -95,6 +95,14 @@ function expect(P) {
   check("出典はどれも公的機関のページ（内閣府・首相官邸・気象庁・国土交通省）", Object.values(G.SRC).every(([, u]) => /^https:\/\/(www\.bousai\.go\.jp|www\.kantei\.go\.jp|www\.jma\.go\.jp|www\.mlit\.go\.jp|www\.ktr\.mlit\.go\.jp)\//.test(u)));
 }
 {
+  // 今日の5問は前の7日と同じ問題にならない（2026-12-25 から。前は23%）。それより前の日は変えない
+  const day = (i) => new Date(Date.parse("2026-12-25") + i * 864e5).toISOString().slice(0, 10), seen = [];
+  let tot = 0, rep = 0;
+  for (let i = 0; i < 365 * 3; i++) { const ks = G.dailyTags(day(i)).map((t) => G.keyOf(G.make(t))); for (const k of ks) { tot++; if (seen.slice(-7).some((z) => z.includes(k))) rep++; } seen.push(ks); }
+  check("今日の5問のうち、前の7日と同じ問題が5%以下（2026-12-25 から3年分。前は23%。種類によっては4通りしか無いので0にはならない）", rep / tot <= 0.05, `${rep}/${tot}`);
+  check("2026-12-25 より前の日の今日の5問は作ったときのまま・同じ日はいつも同じ", G.dailyTags("2026-12-24").join() === "kikikuru|2026-12-24:d0,tsunami_beach|2026-12-24:d1,kitaku|2026-12-24:d2,rain|2026-12-24:d3,tsunami_map|2026-12-24:d4" && G.dailyTags("2027-03-01").join() === G.dailyTags("2027-03-01").join());
+}
+{
   // 今日の5問・上級の組み方（3年分）
   const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "";
   const d0 = Date.parse("2026-11-07");

@@ -317,9 +317,24 @@
   const keyOf = (P) => JSON.stringify([P.kind, P.scene, P.info || null, P.map || null, P.swatch || null, P.ans]);
 
   // 今日の5問（やさしい2・ふつう2・むずかしい1）。種類は重ねない
-  function dailyTags(date) {
+  function baseTags(date) {
     const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
     return [...e, ...n, ...h].map((id, i) => `${id}|${date}:d${i}`);
+  }
+  // DAILY_FRESH（2026-12-25）以降は、前の7日に出た問題と同じになったら種の終わりに r1・r2… を足して作り直す（2026-12-22 おもしろさの見直し：前の7日と同じ問題が23%）。
+  // それより前の日は変えない。前の日の分が要るので、はじめの日から順に作って控える（再帰しない）
+  const DAILY_FRESH = "2026-12-25", dayMemo = [];
+  const dayAdd = (date, n) => new Date(Date.parse(date) + n * 864e5).toISOString().slice(0, 10);
+  function dailyTags(date) {
+    const n = Math.round((Date.parse(date) - Date.parse(DAILY_FRESH)) / 864e5);
+    if (!(n >= 0) || n > 20000) return baseTags(date);
+    while (dayMemo.length <= n) {
+      const d = dayAdd(DAILY_FRESH, dayMemo.length), recent = new Set();
+      for (const m of dayMemo.slice(-7)) m.keys.forEach((k) => recent.add(k));
+      const tags = baseTags(d).map((t) => { for (let r = 0; r < 8; r++) { const c = r ? t + "r" + r : t; if (!recent.has(keyOf(make(c)))) return c; } return t; });
+      dayMemo.push({ tags, keys: tags.map((t) => keyOf(make(t))) });
+    }
+    return dayMemo[n].tags.slice();
   }
   // 上級の3問（むずかしいだけ・今日の5問のむずかしいとは別の種類）
   function hardTags(date) {
