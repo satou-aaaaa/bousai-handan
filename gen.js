@@ -220,6 +220,21 @@
         return { scene: `家族は${n}人。1週間分の飲み水をそろえたい。いま${have}リットルある。`, ask: "あと何リットル要る？", ans: a, opts: opts(R, a, wr),
           why: `1人1日3リットル×${n}人×7日＝${need}リットル。いまの${have}リットルを引いて、あと${left}リットルです。`, src: "KS" };
       } },
+    { id: "stock_days", lv: 2, cat: "備え", name: "水の備えは何日分？", look: "1人1日3リットル。人数をかけて、いまの水が何日分かを出しましょう。",
+      note: "飲み水は1人1日3リットルが目安。大きな災害に備えるなら1週間分が望ましい。いまの水が何日分かを数えて、足りない日数を知っておく。",
+      make(R) {
+        const n = ri(R, 2, 5), d = ri(R, 1, 5), have = n * 3 * d, left = 7 - d, a = `あと${left}日分`;
+        const wr = [left + 1, left - 1, left + 2, left - 2, 7, d].filter((x) => x > 0 && x !== left).map((x) => `あと${x}日分`);
+        return { scene: `家族は${n}人。飲み水が${have}リットルある。`, ask: "1週間分にするには、あと何日分？", ans: a, opts: opts(R, a, wr),
+          why: `1人1日3リットル×${n}人＝1日${n * 3}リットル。いまの${have}リットルは${d}日分。1週間分（7日）にはあと${left}日分です。`, src: "KS" };
+      } },
+    { id: "level_name", lv: 2, cat: "大雨", name: "避難情報の名前から動く", look: "「高齢者等避難」「避難指示」「緊急安全確保」は、それぞれ警戒レベルの3・4・5です。",
+      note: "レベル3は高齢者等避難、レベル4は避難指示、レベル5は緊急安全確保。レベル5を待たず、レベル4までに避難する。",
+      make(R) {
+        const l = ri(R, 3, 5), place = one(R, ["川の近く", "がけの近く", "海ぞい", "ふもとの町"]);
+        return { scene: `${place}の家に、市から「${LVNAME[l]}」が出た。`, ask: "このときの行動は？", ans: ACT[l], opts: opts(R, ACT[l], shuffle(R, [2, 3, 4, 5].filter((x) => x !== l).map((x) => ACT[x]))),
+          why: `「${LVNAME[l]}」は警戒レベル${l}。${ACT[l]}。レベル5を待たず、レベル4までに危険な場所から避難します。`, src: "N" };
+      } },
   ];
 
   // 家にとどまれるか。家の種類と浸水の深さ（くわしくでは区域と備えも）から決める
@@ -316,9 +331,14 @@
   // 同じ問題かを見分ける印（場面・地図・答えが同じなら、選び肢の並びがちがっても同じ問題）
   const keyOf = (P) => JSON.stringify([P.kind, P.scene, P.info || null, P.map || null, P.swatch || null, P.ans]);
 
+  // part:hardPick:begin（shared-workflows の template/parts/data/hardPick.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function hardPick(date, pool, extra, n) { const ord = (a) => a.slice().sort((x, y) => seedOf("hard-order:" + x) - seedOf("hard-order:" + y)), p = ord(pool), e = ord(extra || []); while (p.length < 2 * n && e.length) p.push(e.shift()); const s = (Math.floor(Date.parse(date) / 864e5) * n) % p.length; return Array.from({ length: Math.min(n, p.length) }, (_, i) => p[(s + i) % p.length]); }
+  // part:hardPick:end
+  const HARD_ROT_FROM = "2026-12-25", OLD_HARD = ["stay2", "sand", "tsunami_map", "level_mix", "stock7"];
+  const hardKinds = (date) => hardPick(date, kindsOf(2), [], 3);
   // 今日の5問（やさしい2・ふつう2・むずかしい1）。種類は重ねない
   function baseTags(date) {
-    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
+    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = date >= HARD_ROT_FROM ? pickN(R, kindsOf(2).filter((x) => !hardKinds(date).includes(x)), 1) : pickN(R, OLD_HARD, 1);
     return [...e, ...n, ...h].map((id, i) => `${id}|${date}:d${i}`);
   }
   // DAILY_FRESH（2026-12-25）以降は、前の7日に出た問題と同じになったら種の終わりに r1・r2… を足して作り直す（2026-12-22 おもしろさの見直し：前の7日と同じ問題が23%）。
@@ -336,9 +356,10 @@
     }
     return dayMemo[n].tags.slice();
   }
-  // 上級の3問（むずかしいだけ・今日の5問のむずかしいとは別の種類）
+  // 上級の3問（むずかしいだけ・今日の5問のむずかしいとは別の種類）。2026-12-25 からは7種類から前の日と重ならないよう回して選ぶ（むずかしい5種類から3つでは前の日と2つ重なっていた＝2026-12-22）。それより前の日は変えない
   function hardTags(date) {
-    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
+    if (date >= HARD_ROT_FROM) return hardKinds(date).map((id, i) => `${id}|${date}:h${i}`);
+    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, OLD_HARD.filter((x) => x !== dh), 3);
     return h.map((id, i) => `${id}|${date}:h${i}`);
   }
 

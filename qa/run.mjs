@@ -1,4 +1,4 @@
-// 防災の判断の検査。問題の作り方（17種類×2000問を、ゲームとは別に書いた決まりで解き直す・答えは1つ）・今日の5問と上級の組み方（3年分）・
+// 防災の判断の検査。問題の作り方（19種類×2000問を、ゲームとは別に書いた決まりで解き直す・答えは1つ）・今日の5問と上級の組み方（3年分）・
 // 出典・通しで遊ぶ・まちがい・ヒント・続きから・上級・練習・とことん（まちがえても続く・1回の中で同じ問題なし）・防災ノート・実績・カレンダー・あとから・
 // 文字の大きさ・スマホ幅・PWA・引き継ぎコード・見やすさを確かめる。
 // 使い方: node qa/run.mjs   失敗があれば終了コード 1。結果は qa-report/report.md。
@@ -32,6 +32,8 @@ function expect(P) {
     case "level_mix": return LVACT(Math.max(levelIn(P.info[0]), KIKILV[P.info[1].match(/「(.)（/)[1]]));
     case "depth": return G.BAND[m.g[m.home[1]][m.home[0]]];
     case "stock": { const n = +P.scene.match(/(\d+)人/)[1]; return `${n * 3 * 3}リットル`; }
+    case "stock_days": { const n = +P.scene.match(/(\d+)人/)[1], have = +P.scene.match(/が(\d+)リットル/)[1]; return `あと${7 - have / (n * 3)}日分`; }
+    case "level_name": { const nm = P.scene.match(/「([^」]+)」/)[1]; return LVACT({ 高齢者等避難: 3, 避難指示: 4, 緊急安全確保: 5 }[nm]); }
     case "stock7": { const n = +P.scene.match(/(\d+)人/)[1], have = +P.scene.match(/いま(\d+)リットル/)[1]; return `${n * 7 * 3 - have}リットル`; }
     case "tsunami_alert": { const h = P.scene.match(/「([^」]+)」/)[1]; return h === "1m" ? "津波注意報" : h === "3m" ? "津波警報" : "大津波警報"; }
     case "stay": case "stay2": {
@@ -85,7 +87,7 @@ function expect(P) {
     const over = K.filter((k) => st[k][1] / st[k][0] > 0.4);
     check("問題：家でゆれたら・海の近く・外や乗り物の「正解だけがいちばん長い」が4割以下（前は100%）", over.length === 0, JSON.stringify(st));
   }
-  check("問題：種類は17（やさしい6・ふつう6・むずかしい5）", G.KINDS.length === 17 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "6,6,5");
+  check("問題：種類は19（やさしい6・ふつう6・むずかしい7）", G.KINDS.length === 19 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "6,6,7");
   const longWhy = [], longLook = [];
   for (const k of G.KINDS) for (let s = 0; s < 200; s++) { const P = G.make(`${k.id}|len${s}`); if ([...P.why].length > 160) longWhy.push(k.id); if ([...k.look].length > 45) longLook.push(k.id); }
   check("「なぜ」は160字以内・ヒントは45字以内（やさしい日本語。一文を短く）", !longWhy.length && !longLook.length, [...new Set(longWhy.concat(longLook))].join(","));
@@ -104,19 +106,20 @@ function expect(P) {
 }
 {
   // 今日の5問・上級の組み方（3年分）
-  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "";
+  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "", prevH = [];
   const d0 = Date.parse("2026-11-07");
   for (let i = 0; i < 365 * 3; i++) {
     const d = new Date(d0 + i * 864e5).toISOString().slice(0, 10), dl = G.dailyTags(d), hl = G.hardTags(d);
     const dk = dl.map((t) => t.split("|")[0]), hk = hl.map((t) => t.split("|")[0]);
     if (dl.length !== 5 || new Set(dk).size !== 5 || dk.map((k) => G.BY[k].lv).join() !== "0,0,1,1,2") bad.push(d + " 今日");
-    if (hl.length !== 3 || new Set(hk).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4])) bad.push(d + " 上級");
+    if (hl.length !== 3 || new Set(hk).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4]) || (d >= "2026-12-26" && prevH.some((k) => hk.includes(k)))) bad.push(d + " 上級（2026-12-26 から前の日と種類が重ならない）");
+    prevH = hk;
     if (JSON.stringify(dl) !== JSON.stringify(G.dailyTags(d))) bad.push(d + " 同じにならない");
     if (dk.join() === prev) sameAsPrev++; prev = dk.join();
     if (i < 60) [...dk, ...hk].forEach((k) => cover.add(k));
   }
   check("今日の5問（やさしい2・ふつう2・むずかしい1、種類は重ねない）と上級（むずかしい3・今日のむずかしいと別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
-  check("2か月のうちに17種類が全部出る・前の日と同じ組の日が少ない", cover.size === 17 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
+  check("2か月のうちに19種類が全部出る・前の日と同じ組の日が少ない", cover.size === 19 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
 }
 
 // ---- 2. ファイルの中身 ----
